@@ -14,7 +14,7 @@ function HeroSection({ heroHeader, heroContent }) {
   const jobTitles = [
     "Product Design Lead",
     "Design Systems Specialist",
-    "AI & Vibe Coding Explorer",
+    "AI Explorer",
     "Experience Design Leader",
     "Plant Whisperer"
   ];
