@@ -111,7 +111,7 @@ export default function ContactSection() {
           {/* Social Media Icons - Only LinkedIn */}
           <div className="flex justify-center items-center mb-6">
             <a
-              href="https://linkedin.com"
+              href="https://www.linkedin.com/in/jamie-treyvaud/"
               target="_blank"
               rel="noopener noreferrer"
               className="w-12 h-12 border-2 border-neutral-300 dark:border-neutral-600 rounded-full bg-white dark:bg-neutral-800 flex items-center justify-center hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors"
