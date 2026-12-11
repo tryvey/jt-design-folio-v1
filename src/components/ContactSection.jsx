@@ -82,7 +82,7 @@ export default function ContactSection() {
         throw new Error('EmailJS not loaded');
       }
     } catch (error) {
-      console.error('Email submission error:', error);
+      console.error('Email submission error:', error?.status, error?.text || error);
       setSubmitStatus('error');
       
       // Reset error message after 5 seconds
