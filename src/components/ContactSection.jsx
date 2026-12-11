@@ -11,6 +11,9 @@ export default function ContactSection() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null); // 'success', 'error', or null
+  const [errorDetail, setErrorDetail] = useState("");
+  // Show the email service's error reason on previews and local dev only, never on the live site
+  const showErrorDetail = typeof window !== "undefined" && window.location.hostname !== "jamietreyvaud.com" && window.location.hostname !== "www.jamietreyvaud.com";
 
   // Load EmailJS on component mount
   useEffect(() => {
@@ -83,10 +86,11 @@ export default function ContactSection() {
       }
     } catch (error) {
       console.error('Email submission error:', error?.status, error?.text || error);
+      setErrorDetail([error?.status, error?.text || error?.message || String(error)].filter(Boolean).join(" "));
       setSubmitStatus('error');
       
       // Reset error message after 5 seconds
-      setTimeout(() => setSubmitStatus(null), 5000);
+      setTimeout(() => setSubmitStatus(null), showErrorDetail ? 60000 : 5000);
     } finally {
       setIsSubmitting(false);
     }
@@ -142,6 +146,11 @@ export default function ContactSection() {
             <p className="text-red-800 dark:text-red-200 text-center">
               ❌ There was an error sending your message. Please try again or contact me directly.
             </p>
+            {showErrorDetail && errorDetail && (
+              <p className="mt-2 text-sm font-mono text-red-700 dark:text-red-300 text-center break-words">
+                Preview only, reason: {errorDetail}
+              </p>
+            )}
           </div>
         )}
 
