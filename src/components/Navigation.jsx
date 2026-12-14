@@ -234,16 +234,16 @@ export default function Navigation() {
                 Resume
               </button>
               {/* Segmented Theme Control */}
-              <div className="relative flex w-20 h-10 bg-neutral-100 dark:bg-neutral-800 rounded-full p-0.5">
+              <div className="relative flex shrink-0 w-[4.75rem] h-10 bg-neutral-100 dark:bg-neutral-800 rounded-full p-0.5">
                 {/* Animated Background */}
                 <div
                   className={`absolute top-0.5 left-0.5 w-9 h-9 bg-white dark:bg-neutral-900 rounded-full shadow-md border border-neutral-200 dark:border-neutral-700 transition-transform duration-300 ease-in-out ${
-                    effectiveTheme === "dark" ? "translate-x-10" : "translate-x-0"
+                    effectiveTheme === "dark" ? "translate-x-9" : "translate-x-0"
                   }`}
                 />
                 <button
                   onClick={() => setTheme("light")}
-                  className="relative z-10 w-10 h-10 flex items-center justify-center rounded-full transition-all duration-200 touch-manipulation"
+                  className="relative z-10 w-9 h-9 flex items-center justify-center rounded-full transition-all duration-200 touch-manipulation"
                   aria-label="Light mode"
                   title="Light mode"
                   type="button"
@@ -254,7 +254,7 @@ export default function Navigation() {
                 </button>
                 <button
                   onClick={() => setTheme("dark")}
-                  className="relative z-10 w-10 h-10 flex items-center justify-center rounded-full transition-all duration-200 touch-manipulation"
+                  className="relative z-10 w-9 h-9 flex items-center justify-center rounded-full transition-all duration-200 touch-manipulation"
                   aria-label="Dark mode"
                   title="Dark mode"
                   type="button"

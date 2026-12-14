@@ -5,7 +5,7 @@ function AboutSection({ about }) {
   return (
     <section 
       id="about" 
-      className="w-full py-16 px-6 sm:px-8 lg:px-12 mx-auto bg-neutral-100/50 dark:bg-neutral-800/50" 
+      className="w-full py-16 px-6 sm:px-8 lg:px-12 mx-auto bg-neutral-100/50 dark:bg-neutral-800/50 border-y border-gray-400/30" 
       style={{
         backdropFilter: 'blur(5px)',
         WebkitBackdropFilter: 'blur(5px)'

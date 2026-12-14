@@ -96,8 +96,8 @@
           constructor() {
             this.reset();
             this.size = Math.random() * 1.8 + 0.4;
-            this.driftX = Math.random() * 0.4 - 0.2;
-            this.driftY = Math.random() * 0.4 - 0.2;
+            this.driftX = Math.random() * 0.6 - 0.3;
+            this.driftY = Math.random() * 0.6 - 0.3;
           }
 
           reset() {
@@ -171,7 +171,7 @@
               const distance = Math.sqrt(dx * dx + dy * dy);
 
               if (distance < threshold) {
-                const opacity = (1 - distance / threshold) * 0.5;
+                const opacity = (1 - distance / threshold) * 1.0;
                 ctx.strokeStyle = withAlpha(colorPalette.line, opacity);
                 ctx.lineWidth = 0.6;
                 ctx.beginPath();
