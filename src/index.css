@@ -58,7 +58,7 @@
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
   --particle-bg: #f8fafc;
-  --particle-accent: rgba(15, 23, 42, 0.18);
+  --particle-accent: rgba(15, 23, 42, 0.36);
   --particle-link: rgba(59, 130, 246, 0.25);
 }
 
@@ -79,7 +79,7 @@ h1, h2, h3, h4, h5, h6 {
 .dark {
   color-scheme: dark;
   --particle-bg: #020617;
-  --particle-accent: rgba(226, 232, 240, 0.2);
+  --particle-accent: rgba(226, 232, 240, 0.4);
   --particle-link: rgba(56, 189, 248, 0.35);
 }
 
