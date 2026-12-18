@@ -55,94 +55,44 @@
         if (!canvas) return;
 
         const ctx = canvas.getContext('2d');
-        const pointer = { x: null, y: null, radius: 150 };
-        let particles = [];
-        let animationFrameId = null;
-        let colorPalette = { particle: 'rgba(255,255,255,0.6)', line: 'rgba(255,255,255,0.4)' };
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+        // Grid look
+        const SPACING = 24; // px between dot centres
+        const MIN_RADIUS = 0.9; // resting dot size
+        const MAX_RADIUS = 4.6; // fully swollen dot size
+        const MIN_ALPHA = 0.2; // resting dot opacity
+        const MAX_ALPHA = 1; // fully swollen dot opacity
+        const EASE = 0.12; // how quickly dots grow and shrink (0-1)
+
+        // Interaction
+        const IDLE_DELAY = 3000; // ms without pointer movement before the idle animation starts
+        const RIPPLE_MIN_GAP = 3500; // ms between idle ripples
+        const RIPPLE_MAX_GAP = 7000;
+        const RIPPLE_SPEED = 0.32; // px per ms
+        const RIPPLE_WIDTH = 70; // px thickness of the ripple ring
+        const RIPPLE_LIFE = 2600; // ms
+
         let viewWidth = window.innerWidth;
         let viewHeight = window.innerHeight;
+        let cols = 0;
+        let rows = 0;
+        let offsetX = 0;
+        let offsetY = 0;
+        let levels = new Float32Array(0);
+        let dotColor = '123, 140, 224';
+        let animationFrameId = null;
 
-        const withAlpha = (color, alpha) => {
-          if (!color) return `rgba(255, 255, 255, ${alpha})`;
-          const normalized = color.trim();
+        const pointer = { x: null, y: null, strength: 0, lastMove: -Infinity };
+        const ghost = { x: 0, y: 0, strength: 0, seed: Math.random() * 1000 };
+        let ripples = [];
+        let nextRippleAt = 0;
+        let influenceRadius = 190;
 
-          if (normalized.startsWith('rgba')) {
-            const [r, g, b] = normalized.slice(5, -1).split(',').map((value, index) => (index < 3 ? value.trim() : null));
-            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-          }
-
-          if (normalized.startsWith('rgb')) {
-            const [r, g, b] = normalized.slice(4, -1).split(',').map((value) => value.trim());
-            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-          }
-
-          const hex = normalized.replace('#', '');
-          const bigint = parseInt(hex.length === 3 ? hex.split('').map((char) => char + char).join('') : hex, 16);
-          const r = (bigint >> 16) & 255;
-          const g = (bigint >> 8) & 255;
-          const b = bigint & 255;
-          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        const updateColor = () => {
+          const value = getComputedStyle(document.documentElement).getPropertyValue('--dot-color').trim();
+          if (value) dotColor = value;
         };
-
-        const updateColorPalette = () => {
-          const styles = getComputedStyle(document.documentElement);
-          colorPalette = {
-            particle: styles.getPropertyValue('--particle-accent').trim() || 'rgba(255, 255, 255, 0.6)',
-            line: styles.getPropertyValue('--particle-link').trim() || 'rgba(255, 255, 255, 0.4)',
-          };
-        };
-
-        class Particle {
-          constructor() {
-            this.reset();
-            this.size = Math.random() * 1.8 + 0.4;
-            this.driftX = Math.random() * 0.6 - 0.3;
-            this.driftY = Math.random() * 0.6 - 0.3;
-          }
-
-          reset() {
-            this.baseX = Math.random() * viewWidth;
-            this.baseY = Math.random() * viewHeight;
-            this.x = this.baseX;
-            this.y = this.baseY;
-          }
-
-          update() {
-            this.baseX += this.driftX;
-            this.baseY += this.driftY;
-
-            if (this.baseX < 0) this.baseX = viewWidth;
-            if (this.baseX > viewWidth) this.baseX = 0;
-            if (this.baseY < 0) this.baseY = viewHeight;
-            if (this.baseY > viewHeight) this.baseY = 0;
-
-            if (pointer.x !== null && pointer.y !== null) {
-              const dx = pointer.x - this.x;
-              const dy = pointer.y - this.y;
-              const distance = Math.sqrt(dx * dx + dy * dy);
-
-              if (distance < pointer.radius) {
-                const force = (pointer.radius - distance) / pointer.radius;
-                const angle = Math.atan2(dy, dx);
-                this.x -= Math.cos(angle) * force * 6;
-                this.y -= Math.sin(angle) * force * 6;
-              } else {
-                this.x += (this.baseX - this.x) * 0.02;
-                this.y += (this.baseY - this.y) * 0.02;
-              }
-            } else {
-              this.x += (this.baseX - this.x) * 0.02;
-              this.y += (this.baseY - this.y) * 0.02;
-            }
-          }
-
-          draw() {
-            ctx.fillStyle = colorPalette.particle;
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
 
         const setCanvasSize = () => {
           const dpr = window.devicePixelRatio || 1;
@@ -152,105 +102,173 @@
           canvas.height = viewHeight * dpr;
           canvas.style.width = `${viewWidth}px`;
           canvas.style.height = `${viewHeight}px`;
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.scale(dpr, dpr);
-          pointer.radius = viewWidth < 768 ? 120 : 160;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          cols = Math.ceil(viewWidth / SPACING) + 1;
+          rows = Math.ceil(viewHeight / SPACING) + 1;
+          offsetX = (viewWidth - (cols - 1) * SPACING) / 2;
+          offsetY = (viewHeight - (rows - 1) * SPACING) / 2;
+          levels = new Float32Array(cols * rows);
+          influenceRadius = viewWidth < 768 ? 140 : 190;
         };
 
-        const initParticles = () => {
-          const count = viewWidth < 768 ? 80 : 150;
-          particles = Array.from({ length: count }, () => new Particle());
+        // Soft falloff: 1 at the centre, 0 at the radius
+        const falloff = (dist, radius) => {
+          if (dist >= radius) return 0;
+          const t = 1 - dist / radius;
+          return t * t * (3 - 2 * t);
         };
 
-        const connectParticles = () => {
-          const threshold = 120;
-          for (let i = 0; i < particles.length; i += 1) {
-            for (let j = i + 1; j < particles.length; j += 1) {
-              const dx = particles[i].x - particles[j].x;
-              const dy = particles[i].y - particles[j].y;
-              const distance = Math.sqrt(dx * dx + dy * dy);
+        // Wandering path for the idle "ghost cursor": layered sine waves so it never repeats exactly
+        const ghostTarget = (time) => {
+          const t = time * 0.00012 + ghost.seed;
+          const nx = 0.5 + 0.32 * Math.sin(t * 1.3) + 0.12 * Math.sin(t * 3.1 + 1.7);
+          const ny = 0.5 + 0.3 * Math.cos(t * 0.9 + 0.6) + 0.12 * Math.sin(t * 2.3 + 4.1);
+          return { x: nx * viewWidth, y: ny * viewHeight };
+        };
 
-              if (distance < threshold) {
-                const opacity = (1 - distance / threshold) * 1.0;
-                ctx.strokeStyle = withAlpha(colorPalette.line, opacity);
-                ctx.lineWidth = 0.6;
-                ctx.beginPath();
-                ctx.moveTo(particles[i].x, particles[i].y);
-                ctx.lineTo(particles[j].x, particles[j].y);
-                ctx.stroke();
+        const spawnRipple = (time) => {
+          ripples.push({
+            x: Math.random() * viewWidth,
+            y: Math.random() * viewHeight,
+            born: time,
+          });
+          nextRippleAt = time + RIPPLE_MIN_GAP + Math.random() * (RIPPLE_MAX_GAP - RIPPLE_MIN_GAP);
+        };
+
+        const update = (time) => {
+          const idle = time - pointer.lastMove > IDLE_DELAY;
+
+          // Real pointer fades out once idle, ghost fades in
+          pointer.strength += ((pointer.x !== null && !idle ? 1 : 0) - pointer.strength) * 0.06;
+          ghost.strength += ((idle ? 0.85 : 0) - ghost.strength) * 0.015;
+
+          const target = ghostTarget(time);
+          if (ghost.strength < 0.02 && pointer.x !== null) {
+            // Start the ghost where the cursor was left so it drifts away naturally
+            ghost.x = pointer.x;
+            ghost.y = pointer.y;
+          } else {
+            ghost.x += (target.x - ghost.x) * 0.01;
+            ghost.y += (target.y - ghost.y) * 0.01;
+          }
+
+          if (idle) {
+            if (time >= nextRippleAt) spawnRipple(time);
+          } else {
+            nextRippleAt = time + 1500;
+          }
+          ripples = ripples.filter((ripple) => time - ripple.born < RIPPLE_LIFE);
+
+          for (let row = 0; row < rows; row += 1) {
+            const y = offsetY + row * SPACING;
+            for (let col = 0; col < cols; col += 1) {
+              const x = offsetX + col * SPACING;
+              let goal = 0;
+
+              if (pointer.strength > 0.01 && pointer.x !== null) {
+                goal = Math.max(goal, pointer.strength * falloff(Math.hypot(x - pointer.x, y - pointer.y), influenceRadius));
               }
+
+              if (ghost.strength > 0.01) {
+                goal = Math.max(goal, ghost.strength * falloff(Math.hypot(x - ghost.x, y - ghost.y), influenceRadius * 1.6));
+              }
+
+              for (let i = 0; i < ripples.length; i += 1) {
+                const ripple = ripples[i];
+                const age = time - ripple.born;
+                const ring = age * RIPPLE_SPEED;
+                const fade = 1 - age / RIPPLE_LIFE;
+                const dist = Math.abs(Math.hypot(x - ripple.x, y - ripple.y) - ring);
+                goal = Math.max(goal, 0.7 * fade * falloff(dist, RIPPLE_WIDTH));
+              }
+
+              const index = row * cols + col;
+              levels[index] += (goal - levels[index]) * EASE;
             }
           }
         };
 
-        const drawPointerNode = () => {
-          if (pointer.x === null || pointer.y === null) return;
-          ctx.fillStyle = withAlpha(colorPalette.line, 0.9);
-          ctx.beginPath();
-          ctx.arc(pointer.x, pointer.y, 3.5, 0, Math.PI * 2);
-          ctx.fill();
+        const draw = () => {
+          ctx.clearRect(0, 0, viewWidth, viewHeight);
+          ctx.fillStyle = `rgb(${dotColor})`;
+          for (let row = 0; row < rows; row += 1) {
+            const y = offsetY + row * SPACING;
+            for (let col = 0; col < cols; col += 1) {
+              const level = levels[row * cols + col];
+              ctx.globalAlpha = MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * level;
+              ctx.beginPath();
+              ctx.arc(offsetX + col * SPACING, y, MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * level, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
         };
 
-        const animate = () => {
-          ctx.clearRect(0, 0, viewWidth, viewHeight);
-          particles.forEach((particle) => {
-            particle.update();
-            particle.draw();
-          });
-          connectParticles();
-          drawPointerNode();
+        const animate = (time) => {
+          update(time);
+          draw();
           animationFrameId = requestAnimationFrame(animate);
         };
 
-        const handleResize = () => {
+        const start = () => {
+          if (animationFrameId || reduceMotion.matches || document.hidden) return;
+          animationFrameId = requestAnimationFrame(animate);
+        };
+
+        const stop = () => {
           cancelAnimationFrame(animationFrameId);
-          setCanvasSize();
-          initParticles();
-          animate();
+          animationFrameId = null;
+        };
+
+        const movePointer = (x, y) => {
+          pointer.x = x;
+          pointer.y = y;
+          pointer.lastMove = performance.now();
         };
 
         const init = () => {
-          updateColorPalette();
+          updateColor();
           setCanvasSize();
-          initParticles();
-          animate();
+          draw();
+          start();
 
-          window.addEventListener('resize', handleResize);
-          window.addEventListener('mousemove', (event) => {
-            pointer.x = event.clientX;
-            pointer.y = event.clientY;
+          window.addEventListener('resize', () => {
+            setCanvasSize();
+            draw();
           });
-
-          window.addEventListener('mouseleave', () => {
+          window.addEventListener('pointermove', (event) => movePointer(event.clientX, event.clientY), { passive: true });
+          window.addEventListener('touchmove', (event) => {
+            if (event.touches.length > 0) movePointer(event.touches[0].clientX, event.touches[0].clientY);
+          }, { passive: true });
+          document.addEventListener('mouseleave', () => {
             pointer.x = null;
             pointer.y = null;
           });
-
-          window.addEventListener('touchmove', (event) => {
-            if (event.touches.length > 0) {
-              pointer.x = event.touches[0].clientX;
-              pointer.y = event.touches[0].clientY;
-            }
-          });
-
           window.addEventListener('touchend', () => {
             pointer.x = null;
             pointer.y = null;
           });
 
           document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-              cancelAnimationFrame(animationFrameId);
-              animationFrameId = null;
-            } else if (!animationFrameId) {
-              animate();
+            if (document.hidden) stop();
+            else start();
+          });
+
+          reduceMotion.addEventListener?.('change', () => {
+            if (reduceMotion.matches) {
+              stop();
+              levels.fill(0);
+              draw();
+            } else {
+              start();
             }
           });
 
-          const themeObserver = new MutationObserver(() => {
-            updateColorPalette();
-          });
-          themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+          new MutationObserver(() => {
+            updateColor();
+            if (!animationFrameId) draw();
+          }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         };
 
         if (document.readyState === 'complete' || document.readyState === 'interactive') {
