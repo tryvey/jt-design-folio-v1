@@ -58,7 +58,7 @@
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
   --particle-bg: #f8fafc;
-  --dot-color: 79, 92, 196; /* dot grid background, as r, g, b */
+  --dot-color: 59, 130, 246; /* dot grid background, as r, g, b */
 }
 
 /* Ensure fonts are properly loaded */
@@ -78,7 +78,7 @@ h1, h2, h3, h4, h5, h6 {
 .dark {
   color-scheme: dark;
   --particle-bg: #020617;
-  --dot-color: 123, 140, 224;
+  --dot-color: 56, 189, 248;
 }
 
 .dark body {
