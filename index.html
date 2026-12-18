@@ -58,9 +58,9 @@
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
         // Grid look
-        const SPACING = 17; // px between dot centres
-        const MIN_RADIUS = 0.9; // resting dot size
-        const MAX_RADIUS = 4.6; // fully swollen dot size
+        const SPACING = 12; // px between dot centres
+        const MIN_RADIUS = 0.8; // resting dot size
+        const MAX_RADIUS = 3.6; // fully swollen dot size
         const MIN_ALPHA = 0.2; // resting dot opacity
         const MAX_ALPHA = 1; // fully swollen dot opacity
         const EASE = 0.12; // how quickly dots grow and shrink (0-1)
@@ -82,6 +82,8 @@
         let levels = new Float32Array(0);
         let dotColor = '123, 140, 224';
         let animationFrameId = null;
+        const restingLayer = document.createElement('canvas');
+        const restingCtx = restingLayer.getContext('2d');
 
         const pointer = { x: null, y: null, strength: 0, lastMove: -Infinity };
         const ghost = { x: 0, y: 0, strength: 0, seed: Math.random() * 1000 };
@@ -109,6 +111,9 @@
           offsetX = (viewWidth - (cols - 1) * SPACING) / 2;
           offsetY = (viewHeight - (rows - 1) * SPACING) / 2;
           levels = new Float32Array(cols * rows);
+          restingLayer.width = canvas.width;
+          restingLayer.height = canvas.height;
+          drawRestingLayer();
           influenceRadius = viewWidth < 768 ? 140 : 190;
         };
 
@@ -189,13 +194,34 @@
           }
         };
 
+        // The faint resting grid is drawn once and copied each frame; only active dots are redrawn
+        function drawRestingLayer() {
+          const dpr = window.devicePixelRatio || 1;
+          restingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          restingCtx.clearRect(0, 0, viewWidth, viewHeight);
+          restingCtx.fillStyle = `rgb(${dotColor})`;
+          restingCtx.globalAlpha = MIN_ALPHA;
+          restingCtx.beginPath();
+          for (let row = 0; row < rows; row += 1) {
+            const y = offsetY + row * SPACING;
+            for (let col = 0; col < cols; col += 1) {
+              const x = offsetX + col * SPACING;
+              restingCtx.moveTo(x + MIN_RADIUS, y);
+              restingCtx.arc(x, y, MIN_RADIUS, 0, Math.PI * 2);
+            }
+          }
+          restingCtx.fill();
+        }
+
         const draw = () => {
           ctx.clearRect(0, 0, viewWidth, viewHeight);
+          ctx.drawImage(restingLayer, 0, 0, viewWidth, viewHeight);
           ctx.fillStyle = `rgb(${dotColor})`;
           for (let row = 0; row < rows; row += 1) {
             const y = offsetY + row * SPACING;
             for (let col = 0; col < cols; col += 1) {
               const level = levels[row * cols + col];
+              if (level < 0.01) continue;
               ctx.globalAlpha = MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * level;
               ctx.beginPath();
               ctx.arc(offsetX + col * SPACING, y, MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * level, 0, Math.PI * 2);
@@ -267,6 +293,7 @@
 
           new MutationObserver(() => {
             updateColor();
+            drawRestingLayer();
             if (!animationFrameId) draw();
           }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         };
